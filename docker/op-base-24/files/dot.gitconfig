@@ -1,0 +1,10 @@
+[init]
+        defaultBranch = master
+[user]
+	name = OP Claude Env
+	email = builder@opntr.com
+[color]
+	ui = false
+
+[url "https://github.com"]
+	insteadOf = git://github.com
