@@ -20,7 +20,7 @@ RUN echo 'export PATH="$HOME/.local/bin:$PATH"' >> /etc/bash.bashrc
 # keep these as last line, append to .op_version {
 ARG OP_DOCKER_NAME
 ARG OP_GIT_VERSION
-RUN echo "${OP_DOCKER_NAME}: ${OP_GIT_VERSION}" >> /.op_claude_code_env_version
+RUN echo "${OP_DOCKER_NAME}: ${OP_GIT_VERSION}" >> /.op_version
 # }
 
 USER builder
