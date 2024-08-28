@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+
+_dir="$(dirname $(realpath -P ${BASH_SOURCE[0]}))"
+source ${_dir}/common.sh
+
+if ! check_swap_is_large_enough
+then
+	echo "Increase your swap size!"
+	exit 1
+fi
+
+if check_laptop_mode
+then
+	NICE=19
+else
+	NICE=5
+fi
+
+_git_root=$(git_top_level_directory)
+
+if [ ! -e ${_git_root}/.git ]
+then
+	echo "WTF!?"
+	echo "${PWD} is not a git repository"
+	exit 1
+fi
+
+# stash dir
+mkdir -p ${HOME}/tmp/stash
+
+# persistent config
+mkdir -p ${HOME}/.config/claude-code-env
+mkdir -p ${HOME}/.config/claude-code-env/dot.builder.claude
+mkdir -p ${HOME}/.config/claude-code-env/dot.builder.config
+touch ${HOME}/.config/claude-code-env/dot.builder.claude.json
+
+mkdir -p ${HOME}/.config/claude-code-env/dot.root.claude
+mkdir -p ${HOME}/.config/claude-code-env/dot.root.config
+touch ${HOME}/.config/claude-code-env/dot.root.claude.json
+
+nice -n ${NICE} docker run \
+	--rm \
+	--interactive \
+	--tty \
+	--volume ${_git_root}:/work \
+	--volume ${HOME}/tmp/stash:/stash \
+	--volume ${HOME}/.config/claude-code-env/dot.builder.config:/home/builder/.config \
+	--volume ${HOME}/.config/claude-code-env/dot.builder.claude:/home/builder/.claude \
+	--volume ${HOME}/.config/claude-code-env/dot.builder.claude.json:/home/builder/.claude.json \
+	--volume ${HOME}/.config/claude-code-env/dot.root.config:/root/.config \
+	--volume ${HOME}/.config/claude-code-env/dot.root.claude:/root/.claude \
+	--volume ${HOME}/.config/claude-code-env/dot.root.claude.json:/root/.claude.json \
+	development/op-claude-code-env \
+	/bin/bash
