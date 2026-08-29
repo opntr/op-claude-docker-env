@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-_dir="$(dirname $(realpath -P ${BASH_SOURCE[0]}))"
+_dir="$(dirname $(realpath ${BASH_SOURCE[0]}))"
 source ${_dir}/common.sh
 
 if ! check_swap_is_large_enough
