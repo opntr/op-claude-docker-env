@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-_dir="$(dirname "$(realpath -P "${BASH_SOURCE[0]}")")"
+_dir="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 
 if [ $(uname) = "Darwin" ]
 then
