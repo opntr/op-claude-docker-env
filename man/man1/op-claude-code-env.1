@@ -73,7 +73,7 @@ that synthesises ownership to match the process accessing the file, so the
 alignment would change nothing except to leave the session with a misleading
 primary group name.
 .Sh FILES
-.Bl -tag -width "~/.config/claude-code-env/dot.builder.claude.json" -compact
+.Bl -tag -width "~/.config/op-claude-code-env/dot.builder.claude.json" -compact
 .It Pa /work
 The bound repository, inside the container.
 .It Pa /stash
@@ -82,23 +82,26 @@ Scratch space shared across sessions, bound from
 .It Pa ~/tmp/stash
 Host side of the scratch space.
 Created if absent.
-.It Pa ~/.config/claude-code-env
+.It Pa ~/.config/op-claude-code-env
 Root of the persistent per-user container state.
 Created if absent.
-.It Pa ~/.config/claude-code-env/dot.builder.claude
+A directory left by an earlier version under
+.Pa ~/.config/claude-code-env
+is moved here on the next run, but only when this path does not already exist.
+.It Pa ~/.config/op-claude-code-env/dot.builder.claude
 Bound at
 .Pa /home/builder/.claude .
 Holds the agent's configuration and memory.
-.It Pa ~/.config/claude-code-env/dot.builder.claude.json
+.It Pa ~/.config/op-claude-code-env/dot.builder.claude.json
 Bound at
 .Pa /home/builder/.claude.json .
 Holds credentials.
-.It Pa ~/.config/claude-code-env/dot.builder.config
+.It Pa ~/.config/op-claude-code-env/dot.builder.config
 Bound at
 .Pa /home/builder/.config .
-.It Pa ~/.config/claude-code-env/dot.root.claude
-.It Pa ~/.config/claude-code-env/dot.root.claude.json
-.It Pa ~/.config/claude-code-env/dot.root.config
+.It Pa ~/.config/op-claude-code-env/dot.root.claude
+.It Pa ~/.config/op-claude-code-env/dot.root.claude.json
+.It Pa ~/.config/op-claude-code-env/dot.root.config
 The equivalents for the container root account, used only by a session that
 escalates with
 .Xr sudo 8 .
