@@ -8,6 +8,10 @@ COPY files/dpkg-disable-recommended /etc/apt/apt.conf.d/dpkg-disable-recommended
 RUN apt-get install -y -q \
 		build-essential \
 		chrpath \
+		clang-format-22 \
+		clang-22 \
+		clang-tools-22 \
+		cmake \
 		cpio \
 		curl \
 		debianutils \
@@ -29,6 +33,7 @@ RUN apt-get install -y -q \
 		neovim \
 		python-is-python3 \
 		python3 \
+		python3-clang-22 \
 		python3-git \
 		python3-jinja2 \
 		python3-mypy \
