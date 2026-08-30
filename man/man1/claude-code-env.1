@@ -1,0 +1,136 @@
+.Dd August 30, 2026
+.Dt CLAUDE-CODE-ENV 1
+.Os
+.Sh NAME
+.Nm claude-code-env
+.Nd run Claude Code in a container bound to the current repository
+.Sh SYNOPSIS
+.Nm
+.Sh DESCRIPTION
+.Nm
+starts an interactive container from the
+.Sy op-claude-code-env
+image and binds the git repository that contains the current working directory
+into it at
+.Pa /work .
+The agent and its toolchain run inside that container, so a session can reach
+only the one repository it was started from, plus the small set of state
+directories described under
+.Sx FILES .
+.Pp
+The session runs as the unprivileged
+.Sy builder
+account.
+.Xr op-entrypoint 8
+renumbers that account when the container starts, so that its user and group
+IDs match those of the invoking host user.
+Files the session creates under
+.Pa /work
+therefore belong to the invoking user on the host filesystem, rather than to a
+stray numeric ID.
+.Pp
+.Nm
+takes no options.
+It refuses to start unless the following host conditions hold:
+.Bl -tag -width "configured swap"
+.It Sy a git repository
+The current working directory must be inside a git working tree.
+.Nm
+binds the top level of that tree, as reported by
+.Cm git rev-parse --show-toplevel .
+.It Sy configured swap
+On Linux hosts the configured swap space must be at least as large as physical
+memory.
+A build that overcommits without swap is killed outright by the kernel out of
+memory killer instead of being paged out, which loses the session.
+This check is skipped on hosts that are not Linux.
+.El
+.Pp
+When
+.Pa /proc/sys/vm/laptop_mode
+is non-zero the container is started at a lower scheduling priority than
+otherwise, on the assumption that the host is running on battery.
+.Sh ENVIRONMENT
+.Bl -tag -width "HOME"
+.It Ev HOME
+Locates the persistent state described under
+.Sx FILES .
+.El
+.Pp
+.Nm
+exports
+.Ev HOST_UID
+and
+.Ev HOST_GID
+into the container for
+.Xr op-entrypoint 8 .
+.Sh FILES
+.Bl -tag -width "~/.config/claude-code-env/dot.builder.claude.json" -compact
+.It Pa /work
+The bound repository, inside the container.
+.It Pa /stash
+Scratch space shared across sessions, bound from
+.Pa ~/tmp/stash .
+.It Pa ~/tmp/stash
+Host side of the scratch space.
+Created if absent.
+.It Pa ~/.config/claude-code-env
+Root of the persistent per-user container state.
+Created if absent.
+.It Pa ~/.config/claude-code-env/dot.builder.claude
+Bound at
+.Pa /home/builder/.claude .
+Holds the agent's configuration and memory.
+.It Pa ~/.config/claude-code-env/dot.builder.claude.json
+Bound at
+.Pa /home/builder/.claude.json .
+Holds credentials.
+.It Pa ~/.config/claude-code-env/dot.builder.config
+Bound at
+.Pa /home/builder/.config .
+.It Pa ~/.config/claude-code-env/dot.root.claude
+.It Pa ~/.config/claude-code-env/dot.root.claude.json
+.It Pa ~/.config/claude-code-env/dot.root.config
+The equivalents for the container root account, used only by a session that
+escalates with
+.Xr sudo 8 .
+.El
+.Sh EXIT STATUS
+.Nm
+exits 1 when the swap check fails, and 1 when the working directory is not
+inside a git repository.
+Otherwise it exits with the status of the container.
+.Sh EXAMPLES
+Start a session against a checkout:
+.Bd -literal -offset indent
+$ cd ~/src/some-project
+$ claude-code-env
+.Ed
+.Sh DIAGNOSTICS
+.Bl -diag
+.It "Increase your swap size!"
+Configured swap is smaller than physical memory.
+Add swap, or start the container by hand if the check does not apply to the
+host.
+.It "is not a git repository"
+The working directory is not inside a git working tree.
+There is nothing for
+.Nm
+to bind at
+.Pa /work .
+.El
+.Sh SEE ALSO
+.Xr docker 1 ,
+.Xr op-entrypoint 8
+.Sh BUGS
+The container image name is compiled into the script rather than derived from
+.Pa docker/op.settings.mk ,
+so a registry prefix configured for the build is not honoured at run time.
+If the image has not been built locally, the underlying container runtime
+reports a registry authentication failure rather than a missing image.
+.Pp
+The scheduling priority selected for laptop mode is applied to the container
+client, not to the container.
+The workload is started by the container daemon and inherits the daemon's
+priority instead, so the setting has no effect on the session.
+Container CPU shares would be the correct mechanism.

@@ -1,0 +1,153 @@
+.Dd August 30, 2026
+.Dt OP-ENTRYPOINT 8
+.Os
+.Sh NAME
+.Nm op-entrypoint
+.Nd align the container builder account with the invoking host user
+.Sh SYNOPSIS
+.Nm
+.Ar command Op Ar argument ...
+.Sh DESCRIPTION
+.Nm
+is the entry point of the
+.Sy op-claude-code-env
+image.
+It runs as root, adjusts the numeric identity of the
+.Sy builder
+account to match the user on the host, and then drops privileges and executes
+.Ar command .
+No session runs as root.
+.Pp
+The image bakes a fixed user and group ID into the
+.Sy builder
+account, while a bind mount carries the host user's numeric ownership into the
+container unchanged.
+Unless the two agree, the session either cannot write to
+.Pa /work
+or leaves behind files that the host user does not own.
+Remapping the account at run time rather than at build time keeps a single
+image valid for every developer, which matters because these images are pushed
+to a shared registry.
+.Pp
+.Nm
+performs the following steps in order:
+.Bl -enum
+.It
+If it is already running unprivileged, for example because the caller passed
+.Cm --user ,
+it executes
+.Ar command
+immediately.
+Renumbering an account requires root.
+.It
+It reads the target identity from
+.Ev HOST_UID
+and
+.Ev HOST_GID ,
+defaulting to the identity already baked into the image.
+Non-numeric values are rejected, as is a request to map the account onto user
+or group 0.
+.It
+If the target group ID differs from the current one, the account is moved onto
+that group.
+A group ID that already belongs to a distribution group is adopted rather than
+renumbered, because renumbering it would break the packages that reference it.
+This is the common case on hosts whose primary group is a low reserved ID.
+.It
+If the target user ID differs from the current one, the account is renumbered.
+A user ID that is already taken inside the image is refused with a warning, and
+the account keeps its existing ID.
+.It
+Ownership of the files the image created under
+.Pa /home/builder
+is repaired.
+.It
+.Pa /work
+and
+.Pa /stash
+are adopted, but only when they are still owned by root, which is the case only
+when no bind mount supplied them.
+.It
+.Ev HOME , Ev USER
+and
+.Ev LOGNAME
+are set for the target account, and
+.Xr setpriv 1
+executes
+.Ar command
+under the new identity with the account's supplementary groups initialised.
+.El
+.Sh IMPLEMENTATION NOTES
+The ownership repair walks
+.Pa /home/builder
+with
+.Cm find -xdev ,
+which stops at every mount point.
+The bind mounts for
+.Pa /work ,
+.Pa ~/.claude
+and
+.Pa ~/.config
+already carry the host user's ownership, and rewriting them would alter the
+host filesystem rather than the container.
+The walk is additionally restricted to files owned by the identity being
+replaced, so a mount point encountered at the boundary is never touched.
+.Pp
+Membership of the
+.Sy sudo
+group is recorded by name and therefore survives renumbering.
+A session can still escalate with
+.Xr sudo 8 .
+.Sh ENVIRONMENT
+.Bl -tag -width "HOST_GID"
+.It Ev HOST_UID
+Numeric user ID to give the
+.Sy builder
+account.
+Defaults to the ID baked into the image.
+.It Ev HOST_GID
+Numeric group ID to give the
+.Sy builder
+account.
+Defaults to the ID baked into the image.
+.El
+.Sh EXIT STATUS
+.Nm
+exits 1 when
+.Ev HOST_UID
+or
+.Ev HOST_GID
+is not numeric, and 1 when either names the root user or group.
+Otherwise it does not return, because it replaces itself with
+.Ar command .
+.Sh EXAMPLES
+The image declares the entry point, so a caller only supplies the identity:
+.Bd -literal -offset indent
+$ docker run --interactive --tty \e
+	--env HOST_UID=$(id -u) --env HOST_GID=$(id -g) \e
+	--volume "${PWD}:/work" \e
+	op-claude-code-env
+.Ed
+.Sh DIAGNOSTICS
+.Bl -diag
+.It "HOST_UID and HOST_GID must be numeric"
+One of the two variables was set to something other than a decimal number.
+.It "refusing to map builder onto UID or GID 0"
+The account is expected to reach root through
+.Xr sudo 8 ,
+not to start there.
+.It "UID %d is already taken in this image"
+The requested user ID belongs to another account inside the image.
+The account keeps its existing ID, and
+.Pa /work
+is likely to be unwritable.
+.El
+.Sh SEE ALSO
+.Xr claude-code-env 1 ,
+.Xr find 1 ,
+.Xr setpriv 1 ,
+.Xr usermod 8
+.Sh CAVEATS
+The remap is applied to a single, fixed account name.
+An image that needs several remapped accounts would require a different
+mechanism.
