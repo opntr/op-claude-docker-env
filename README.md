@@ -108,6 +108,14 @@ drops privileges before running the session. Remapping at run time rather than
 at build time keeps one image valid for every developer, which matters because
 these images are pushed to a shared registry.
 
+The wrapper supplies that identity **only on Linux hosts**, because only there
+does the bind mount pass numeric ownership through unchanged. Docker Desktop on
+macOS shares host paths through a translation layer that synthesises ownership
+to match the process accessing the file, in both directions, so the alignment
+is redundant there and would only leave the session with a primary group named
+after whichever distribution group occupies the host's GID. A macOS session
+runs as the account baked into the image.
+
 See `design/uid-gid-alignment.md` for the rationale and the rejected
 alternatives.
 
