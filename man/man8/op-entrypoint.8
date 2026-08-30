@@ -150,11 +150,16 @@ is likely to be unwritable.
 .Sh CAVEATS
 Adopting an existing group leaves the account with that group's name, while the
 numeric ID is the host's.
-On a macOS host the session reports
+A host whose primary group is 20 yields
 .Li gid=20(dialout)
-where the host reports
-.Li staff .
+in the session.
 Only the number governs the bind mount, and the label is cosmetic.
+.Pp
+.Xr claude-code-env 1
+supplies an identity only on Linux hosts.
+With neither variable set
+.Nm
+performs no remap and the session runs as the account baked into the image.
 .Pp
 The remap is applied to a single, fixed account name.
 An image that needs several remapped accounts would require a different

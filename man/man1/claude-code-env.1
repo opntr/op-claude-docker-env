@@ -57,13 +57,21 @@ Locates the persistent state described under
 .Sx FILES .
 .El
 .Pp
+On Linux hosts
 .Nm
 exports
 .Ev HOST_UID
 and
 .Ev HOST_GID
-into the container for
-.Xr op-entrypoint 8 .
+into the container, so that
+.Xr op-entrypoint 8
+can align the session account with the invoking user.
+.Pp
+They are deliberately not exported on other hosts.
+On macOS the container runtime shares host paths through a translation layer
+that synthesises ownership to match the process accessing the file, so the
+alignment would change nothing except to leave the session with a misleading
+primary group name.
 .Sh FILES
 .Bl -tag -width "~/.config/claude-code-env/dot.builder.claude.json" -compact
 .It Pa /work
