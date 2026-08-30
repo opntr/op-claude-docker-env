@@ -1,5 +1,5 @@
 ARG OP_BASE_PREFIX
-FROM ${OP_BASE_PREFIX}base-ubuntu-24
+FROM ${OP_BASE_PREFIX}base-ubuntu-26
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -22,7 +22,6 @@ RUN apt-get install -y -q \
 		less \
 		libacl1 \
 		libegl1-mesa-dev \
-		liblz4-tool \
 		libncurses-dev \
 		libsdl1.2-dev \
 		locales \
@@ -46,6 +45,9 @@ RUN apt-get install -y -q \
 		wget \
 		xz-utils \
 		zstd
+
+RUN apt-get remove --purge \
+		sudo-rs
 
 ENV LANG='en_US.UTF-8' LANGUAGE='en_US:en' LC_ALL='en_US.UTF-8'
 RUN locale-gen en_US.UTF-8

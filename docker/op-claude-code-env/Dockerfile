@@ -1,5 +1,5 @@
 ARG OP_BASE_PREFIX
-FROM ${OP_BASE_PREFIX}op-base-24
+FROM ${OP_BASE_PREFIX}op-base-26
 
 ENV DEBIAN_FRONTEND=noninteractive
 
