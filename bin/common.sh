@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 
+host_is_linux() {
+	[ "$(uname)" = "Linux" ]
+}
+
 git_top_level_directory() {
 	git rev-parse --show-toplevel
 }
 
 check_swap_is_large_enough() {
-	if [ $(uname) = "Linux" ]
+	if host_is_linux
 	then
 		free | awk '/Mem:/{ram=$2};
 			    /Swap:/{swap=$2};
@@ -25,7 +29,7 @@ check_swap_is_large_enough() {
 check_laptop_mode() {
 	local _lm
 
-	if [ $(uname) = "Linux" ]
+	if host_is_linux
 	then
 		_lm=$(cat /proc/sys/vm/laptop_mode)
 	fi
