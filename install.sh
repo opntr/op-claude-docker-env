@@ -35,7 +35,25 @@ then
 	mkdir -p ${HOME}/bin
 fi
 
-ln -svf "${_dir}/bin/claude-code-env.sh" ${HOME}/bin/claude-code-env
+# Drop the link left by earlier versions, which installed the wrapper under a
+# different name. Only a symlink still pointing at this checkout is removed.
+_legacy="${HOME}/bin/claude-code-env"
+
+if [ -L "${_legacy}" ] && [ "$(readlink "${_legacy}")" = "${_dir}/bin/claude-code-env.sh" ]
+then
+	echo "Removing the obsolete ${_legacy}"
+	rm -f "${_legacy}"
+fi
+
+_legacy_man="${HOME}/.local/share/man/man1/claude-code-env.1"
+
+if [ -L "${_legacy_man}" ] && [ "$(readlink "${_legacy_man}")" = "${_dir}/man/man1/claude-code-env.1" ]
+then
+	echo "Removing the obsolete ${_legacy_man}"
+	rm -f "${_legacy_man}"
+fi
+
+ln -svf "${_dir}/bin/op-claude-code-env.sh" ${HOME}/bin/op-claude-code-env
 
 _mandir="${HOME}/.local/share/man"
 
