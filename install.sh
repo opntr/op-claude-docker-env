@@ -37,6 +37,21 @@ fi
 
 ln -svf "${_dir}/bin/claude-code-env.sh" ${HOME}/bin/claude-code-env
 
+_mandir="${HOME}/.local/share/man"
+
+for _section in 1 8
+do
+	if [ ! -d ${_mandir}/man${_section} ]
+	then
+		mkdir -p ${_mandir}/man${_section}
+	fi
+
+	for _page in "${_dir}"/man/man${_section}/*.${_section}
+	do
+		ln -svf "${_page}" "${_mandir}/man${_section}/$(basename "${_page}")"
+	done
+done
+
 case "${SHELL}" in
 	*zsh)
 		SHELL_CONFIG="${HOME}/.zshrc"
@@ -53,4 +68,12 @@ if ! grep -q 'PATH.*${HOME}/bin:.*' ${SHELL_CONFIG}
 then
 	echo 'Adding ${HOME}/bin to PATH'
 	echo 'export PATH="${HOME}/bin:${PATH}"' >> ${SHELL_CONFIG}
+fi
+
+# A trailing colon is deliberate: it tells man to append the system manual
+# path rather than replacing it.
+if ! grep -q 'MANPATH.*${HOME}/.local/share/man' ${SHELL_CONFIG}
+then
+	echo "Adding ${HOME}/.local/share/man to MANPATH"
+	echo 'export MANPATH="${HOME}/.local/share/man:${MANPATH}"' >> ${SHELL_CONFIG}
 fi
