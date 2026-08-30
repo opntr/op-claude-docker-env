@@ -23,7 +23,13 @@ ARG OP_GIT_VERSION
 RUN echo "${OP_DOCKER_NAME}: ${OP_GIT_VERSION}" >> /.op_version
 # }
 
-USER builder
+# The image starts as root so that op-entrypoint(8) can renumber the builder
+# account to match the invoking host user. The entrypoint drops privileges to
+# builder before executing the command, so no session runs as root.
+USER root
 
 WORKDIR /work
+
+ENTRYPOINT ["/usr/local/sbin/op-entrypoint"]
+CMD ["/bin/bash"]
 
