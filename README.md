@@ -11,7 +11,7 @@ deliberately not mounted, so a session cannot reach the host daemon.
 ## Layout
 
     bin/                    host side wrapper scripts
-      claude-code-env.sh    starts a session against the current repository
+      op-claude-code-env.sh starts a session against the current repository
       common.sh             host preflight checks shared by the wrappers
     docker/                 image definitions, built bottom up
       base-ubuntu-26/       ubuntu:26.04 brought fully up to date
@@ -41,7 +41,7 @@ will fail immediately:
 An existing clone can be repaired with `git submodule update --init`.
 
 `install.sh` installs the container runtime, adds the invoking user to the
-`docker` group, links `bin/claude-code-env.sh` into `${HOME}/bin`, links the
+`docker` group, links `bin/op-claude-code-env.sh` into `${HOME}/bin`, links the
 manuals into `${HOME}/.local/share/man`, and extends `PATH` and `MANPATH` in
 the shell startup file. Adding a user to the `docker` group is equivalent to
 granting that user root on the host; see [Security model](#security-model).
@@ -69,13 +69,13 @@ the image name and the `git describe` output of the tree it was built from.
 
 From anywhere inside a git working tree:
 
-    claude-code-env
+    op-claude-code-env
 
 The wrapper binds the top level of that working tree at `/work` and starts an
 interactive shell. It refuses to start outside a git repository, and on Linux
 it refuses to start when configured swap is smaller than physical memory.
 
-See `man claude-code-env` and `man 8 op-entrypoint` for the full description.
+See `man op-claude-code-env` and `man 8 op-entrypoint` for the full description.
 
 ## Persisted state
 
@@ -154,7 +154,7 @@ See `design/security-model.md` for the full discussion.
 
 ## Manuals
 
-    man claude-code-env
+    man op-claude-code-env
     man 8 op-entrypoint
 
 ## Known issues
@@ -165,7 +165,7 @@ See `design/security-model.md` for the full discussion.
   hostname. `$(findstring ...)` is the correct function here. The effect is
   that `OP_DOCKER_REGISTRY` is always `development` and the registry path is
   never taken.
-- `bin/claude-code-env.sh` compiles the image name in rather than deriving it
+- `bin/op-claude-code-env.sh` compiles the image name in rather than deriving it
   from `docker/op.settings.mk`, and applies its laptop mode scheduling priority
   to the container client, where it has no effect on the workload.
 - The image installs `clang-22` and friends without registering
