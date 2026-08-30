@@ -42,6 +42,8 @@ nice -n ${NICE} docker run \
 	--rm \
 	--interactive \
 	--tty \
+	--env HOST_UID=$(id -u) \
+	--env HOST_GID=$(id -g) \
 	--volume ${_git_root}:/work \
 	--volume ${HOME}/tmp/stash:/stash \
 	--volume ${HOME}/.config/claude-code-env/dot.builder.config:/home/builder/.config \
