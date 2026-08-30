@@ -52,7 +52,7 @@ That is a known gap.
 
 ## Run time composition
 
-`bin/claude-code-env.sh` composes a session from four things:
+`bin/op-claude-code-env.sh` composes a session from four things:
 
 1. the image;
 2. the repository, discovered with `git rev-parse --show-toplevel` and bound at
