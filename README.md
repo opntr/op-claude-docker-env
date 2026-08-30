@@ -85,10 +85,15 @@ host and is bound into the container:
 | Host | Container | Contents |
 | --- | --- | --- |
 | `~/tmp/stash` | `/stash` | scratch space shared across sessions |
-| `~/.config/claude-code-env/dot.builder.claude` | `/home/builder/.claude` | agent configuration and memory |
-| `~/.config/claude-code-env/dot.builder.claude.json` | `/home/builder/.claude.json` | credentials |
-| `~/.config/claude-code-env/dot.builder.config` | `/home/builder/.config` | XDG configuration |
-| `~/.config/claude-code-env/dot.root.*` | `/root/...` | the equivalents for the container root account |
+| `~/.config/op-claude-code-env/dot.builder.claude` | `/home/builder/.claude` | agent configuration and memory |
+| `~/.config/op-claude-code-env/dot.builder.claude.json` | `/home/builder/.claude.json` | credentials |
+| `~/.config/op-claude-code-env/dot.builder.config` | `/home/builder/.config` | XDG configuration |
+| `~/.config/op-claude-code-env/dot.root.*` | `/root/...` | the equivalents for the container root account |
+
+A state directory left by an earlier version under `~/.config/claude-code-env`
+is moved to the current path on the next run. The move happens only when the
+current path does not already exist, so nothing is merged or overwritten; if
+both are present, the older one is left alone and can be removed by hand.
 
 The container itself is started with `--rm`. Anything written outside `/work`,
 `/stash` and the paths above is discarded when the session ends.
@@ -127,7 +132,7 @@ host user is not.
 What a session can reach:
 
 - the repository bound at `/work`, read and write;
-- `/stash` and its own configuration under `~/.config/claude-code-env`;
+- `/stash` and its own configuration under `~/.config/op-claude-code-env`;
 - the network, without restriction;
 - root inside the container, through passwordless `sudo`.
 
