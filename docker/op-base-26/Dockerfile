@@ -61,8 +61,17 @@ COPY files/sudoers-nopasswd /etc/sudoers.d/sudoers-nopasswd
 
 RUN userdel --remove ubuntu
 
-RUN useradd  --create-home --shell /bin/bash builder
-RUN gpasswd -a builder sudo
+# The builder account is created with an explicit UID and GID rather than
+# relying on the userdel above having just freed 1000. op-entrypoint(8) remaps
+# it at run time to match the invoking host user, so these values only decide
+# the identity baked into the image.
+ARG BUILDER_UID=1000
+ARG BUILDER_GID=1000
+
+RUN groupadd --gid ${BUILDER_GID} builder && \
+	useradd --uid ${BUILDER_UID} --gid ${BUILDER_GID} \
+		--create-home --shell /bin/bash builder && \
+	gpasswd -a builder sudo
 
 # hide the annoying sudo banner at first login which will be almost all time in docker
 RUN touch /home/builder/.sudo_as_admin_successful
