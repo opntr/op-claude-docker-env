@@ -14,7 +14,7 @@ against a hostile host or a hostile container runtime.
 
 - The repository bound at `/work`, read and write, including its git history.
 - `/stash`, shared with every other session.
-- Its own persisted configuration under `~/.config/claude-code-env`, including
+- Its own persisted configuration under `~/.config/op-claude-code-env`, including
   `~/.claude.json`, which holds credentials.
 - The network, without restriction.
 - Root inside the container, through passwordless `sudo`.

@@ -57,7 +57,7 @@ That is a known gap.
 1. the image;
 2. the repository, discovered with `git rev-parse --show-toplevel` and bound at
    `/work`;
-3. the persisted per-user state under `~/.config/claude-code-env`, bound onto
+3. the persisted per-user state under `~/.config/op-claude-code-env`, bound onto
    the account's home directory;
 4. the identity of the invoking user, passed as `HOST_UID` and `HOST_GID`.
 
