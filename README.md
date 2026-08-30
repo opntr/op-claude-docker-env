@@ -164,12 +164,11 @@ See `design/security-model.md` for the full discussion.
 
 ## Known issues
 
-- `docker/op.settings.mk` selects the registry with
-  `$(filter %example-domain%,...)`. A `filter` pattern accepts at most one `%`,
-  so the second one is matched literally and the pattern can never match a real
-  hostname. `$(findstring ...)` is the correct function here. The effect is
-  that `OP_DOCKER_REGISTRY` is always `development` and the registry path is
-  never taken.
+- `docker/op.settings.mk` matches the registry hostname against a substring of
+  whatever `hostname` returns. On a host where that is the short name rather
+  than the fully qualified one, a domain marker cannot match and
+  `OP_DOCKER_REGISTRY` falls back to `development`. The marker itself is still
+  the placeholder `example-domain`.
 - `bin/op-claude-code-env.sh` compiles the image name in rather than deriving it
   from `docker/op.settings.mk`, and applies its laptop mode scheduling priority
   to the container client, where it has no effect on the workload.
