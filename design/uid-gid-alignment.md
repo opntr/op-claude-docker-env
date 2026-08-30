@@ -93,6 +93,35 @@ and a clear explanation.
 Mapping onto UID or GID 0 is refused outright. The account is expected to reach
 root through `sudo`, not to start there.
 
+## Why the mapping is applied unconditionally
+
+On macOS the alignment is redundant. Docker Desktop runs the container inside a
+Linux VM and shares host paths through a translation layer, currently VirtioFS,
+which synthesises ownership to match whatever process is accessing the file
+rather than passing numeric IDs across the boundary.
+
+Measured on the same file from both sides, with the container running as 1000
+and the host account being 501:20:
+
+    container:  1000:1000  /work/README.md
+    host:       501:20     README.md          (op staff)
+
+The file was written from inside the container as UID 1000 and arrived on the
+host owned by the host user. Both directions are translated. `/work` was
+therefore writable on macOS before this change and after it, and the only
+macOS-visible difference the change makes is the group label described above.
+
+The mapping is nevertheless applied on every platform. The translation
+behaviour is an implementation detail of Docker Desktop, which has changed
+implementation three times, and the file sharing backend is user selectable in
+its settings. Gating the mapping on the host operating system would make the
+environment correct on macOS by accident rather than by construction, and would
+buy back one cosmetic label in exchange for a platform branch in the wrapper.
+
+The defect this change fixes is a Linux one. There the bind mount is a real
+mount in the same user namespace, nothing translates, and a mismatch produces
+either an unwritable `/work` or files the host user does not own.
+
 ## Rejected alternatives
 
 **Build arguments alone.** Pass `--build-arg BUILDER_UID=$(id -u)` at build
