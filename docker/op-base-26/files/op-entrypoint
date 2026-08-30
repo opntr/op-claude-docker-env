@@ -1,0 +1,106 @@
+#!/bin/sh
+#
+# op-entrypoint - align the builder account with the invoking host user
+#
+# The image bakes a fixed UID and GID into the builder account, while a bind
+# mount carries the host user's numeric ownership unchanged. Unless the two
+# agree, the container either cannot write to /work or leaves behind files the
+# host user does not own. This script runs as root, remaps builder onto the
+# HOST_UID and HOST_GID supplied by the caller, repairs the ownership of the
+# paths the image itself created, and then drops privileges before executing
+# the requested command.
+#
+# Remapping at run time rather than at build time keeps a single image valid
+# for every developer, which matters because these images are pushed to a
+# shared registry.
+
+set -eu
+
+_self=op-entrypoint
+_user=builder
+_home=/home/builder
+
+_err() {
+	echo "${_self}: $*" >&2
+}
+
+# Nothing to do when the caller already dropped privileges, for example with
+# "docker run --user". Renumbering an account requires root.
+if [ "$(id -u)" -ne 0 ]
+then
+	exec "$@"
+fi
+
+_cur_uid=$(id -u "${_user}")
+_cur_gid=$(id -g "${_user}")
+_new_uid=${HOST_UID:-${_cur_uid}}
+_new_gid=${HOST_GID:-${_cur_gid}}
+
+case "${_new_uid}:${_new_gid}" in
+*[!0-9:]*|:*|*:)
+	_err "HOST_UID and HOST_GID must be numeric, got '${_new_uid}:${_new_gid}'"
+	exit 1
+	;;
+esac
+
+# Refuse to hand the session the root UID. The account is expected to reach
+# root through sudo, not to start there.
+if [ "${_new_uid}" -eq 0 ] || [ "${_new_gid}" -eq 0 ]
+then
+	_err "refusing to map ${_user} onto UID or GID 0"
+	exit 1
+fi
+
+if [ "${_new_gid}" -ne "${_cur_gid}" ]
+then
+	if getent group "${_new_gid}" >/dev/null
+	then
+		# The target GID already belongs to a distribution group, which
+		# happens on hosts whose primary group is a low reserved ID.
+		# Adopt that group instead of renumbering it out from under the
+		# packages that reference it.
+		usermod --gid "${_new_gid}" "${_user}"
+	else
+		groupmod --gid "${_new_gid}" "${_user}"
+	fi
+fi
+
+if [ "${_new_uid}" -ne "${_cur_uid}" ]
+then
+	if getent passwd "${_new_uid}" >/dev/null
+	then
+		_err "UID ${_new_uid} is already taken in this image;"
+		_err "keeping ${_user} at UID ${_cur_uid}, /work may not be writable"
+		_new_uid=${_cur_uid}
+	else
+		usermod --uid "${_new_uid}" "${_user}"
+	fi
+fi
+
+# Repair what the image created under the home directory. -xdev stops the walk
+# at every mount point, so the bind mounts for /work, ~/.claude and ~/.config
+# are left alone: they already carry the host user's ownership and rewriting
+# them would alter the host filesystem.
+if [ "${_new_uid}" -ne "${_cur_uid}" ] || [ "${_new_gid}" -ne "${_cur_gid}" ]
+then
+	find "${_home}" -xdev -uid "${_cur_uid}" -exec chown -h "${_new_uid}" {} + || true
+	find "${_home}" -xdev -gid "${_cur_gid}" -exec chgrp -h "${_new_gid}" {} + || true
+fi
+
+# WORKDIR and any unmounted stash directory are created by the daemon as root.
+# Adopt them only in that case, never when a bind mount has supplied them.
+for _dir in /work /stash
+do
+	if [ -d "${_dir}" ] && [ "$(stat -c %u "${_dir}")" -eq 0 ]
+	then
+		chown "${_new_uid}:${_new_gid}" "${_dir}" || true
+	fi
+done
+
+# The final image stage runs as root, so these would otherwise describe root.
+HOME=${_home}
+USER=${_user}
+LOGNAME=${_user}
+export HOME USER LOGNAME
+
+exec setpriv --reuid="${_new_uid}" --regid="${_new_gid}" --init-groups -- "$@"

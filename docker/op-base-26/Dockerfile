@@ -82,6 +82,9 @@ COPY files/dot.tmux.conf /etc/tmux.conf
 # configure git
 COPY files/dot.gitconfig /etc/gitconfig
 
+# aligns the builder account with the invoking host user, see op-entrypoint(8)
+COPY --chmod=0755 files/op-entrypoint /usr/local/sbin/op-entrypoint
+
 
 # keep these as last line, create the .op_version file {
 ARG OP_DOCKER_NAME
