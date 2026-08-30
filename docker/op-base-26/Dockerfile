@@ -51,7 +51,7 @@ RUN apt-get install -y -q \
 		xz-utils \
 		zstd
 
-RUN apt-get remove --purge \
+RUN apt-get remove -y -q --purge \
 		sudo-rs
 
 ENV LANG='en_US.UTF-8' LANGUAGE='en_US:en' LC_ALL='en_US.UTF-8'
