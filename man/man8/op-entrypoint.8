@@ -148,6 +148,14 @@ is likely to be unwritable.
 .Xr setpriv 1 ,
 .Xr usermod 8
 .Sh CAVEATS
+Adopting an existing group leaves the account with that group's name, while the
+numeric ID is the host's.
+On a macOS host the session reports
+.Li gid=20(dialout)
+where the host reports
+.Li staff .
+Only the number governs the bind mount, and the label is cosmetic.
+.Pp
 The remap is applied to a single, fixed account name.
 An image that needs several remapped accounts would require a different
 mechanism.

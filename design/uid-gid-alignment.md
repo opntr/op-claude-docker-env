@@ -71,6 +71,20 @@ break every package that references that group by ID. This is the ordinary case
 on a macOS host, whose users have primary group `staff`, ID 20, which collides
 with `dialout` on Debian derivatives.
 
+The group label this produces is cosmetic and was accepted deliberately. A
+macOS session reports `uid=501(builder) gid=20(dialout)` inside the container
+and `op staff` on the host: the same numbers, resolved against two different
+name databases. Only the numbers govern the bind mount.
+
+Removing the label would mean mutating a distribution group at run time, which
+is what the adoption branch exists to avoid. The cost was measured rather than
+assumed. Nothing on disk in the image is group `dialout`, and no serial device
+is exposed to the container, so the group grants nothing; but the name is
+referenced by `/usr/lib/sysusers.d/basic.conf` and by `base-passwd`, whose
+`group.master` pins it to GID 20. Either displacing `dialout` to a free GID or
+renaming it would leave the group database disagreeing with the package that
+owns it, in exchange for a tidier `ls`. That trade was declined.
+
 A target user ID that is already taken inside the image cannot be used. The
 account keeps its existing ID and the entrypoint warns, because silently
 running as the wrong account is worse than a session with an unwritable `/work`
@@ -99,6 +113,26 @@ is host-wide configuration that this project cannot install on a developer's
 machine as a side effect of `install.sh`.
 
 **Making the repository world-writable.** Rejected without much thought.
+
+## Verified behaviour
+
+Confirmed on a macOS host, which is the case that exercises both branches at
+once. Before:
+
+    uid=1000(builder) gid=1000(builder) groups=1000(builder),27(sudo)
+
+After:
+
+    uid=501(builder) gid=20(dialout) groups=20(dialout),27(sudo)
+
+The host account is `uid=501(op) gid=20(staff)`. UID 501 was free inside the
+image and was renumbered directly. GID 20 collided and was adopted. Files under
+`/work` read as `builder dialout` in the container and `op staff` on the host,
+which is the same numeric ownership seen through two name databases.
+
+Without the adoption branch this host would not have produced a degraded
+session but no session at all: `groupmod --gid 20 builder` exits 4 with
+`GID '20' already exists`, and the entrypoint runs under `set -eu`.
 
 ## Consequences
 
