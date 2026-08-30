@@ -18,6 +18,19 @@ fi
 
 _git_root=$(git_top_level_directory)
 
+# Only Linux needs the container account aligned with the invoking user. There
+# the bind mount is a real mount in the same user namespace and the numeric IDs
+# govern directly. Docker Desktop on macOS shares host paths through a
+# translation layer that synthesises ownership to match the accessing process,
+# so passing an identity there changes nothing except to leave the session with
+# a misleading group name. See design/uid-gid-alignment.md.
+_identity=()
+
+if host_is_linux
+then
+	_identity=(--env HOST_UID=$(id -u) --env HOST_GID=$(id -g))
+fi
+
 if [ ! -e ${_git_root}/.git ]
 then
 	echo "WTF!?"
@@ -42,8 +55,7 @@ nice -n ${NICE} docker run \
 	--rm \
 	--interactive \
 	--tty \
-	--env HOST_UID=$(id -u) \
-	--env HOST_GID=$(id -g) \
+	"${_identity[@]}" \
 	--volume ${_git_root}:/work \
 	--volume ${HOME}/tmp/stash:/stash \
 	--volume ${HOME}/.config/claude-code-env/dot.builder.config:/home/builder/.config \
