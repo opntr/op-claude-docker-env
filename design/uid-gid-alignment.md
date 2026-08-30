@@ -67,14 +67,18 @@ Two collisions are possible and both are handled rather than ignored.
 
 A target group ID that already belongs to a distribution group is *adopted* as
 the account's primary group instead of being renumbered. Renumbering it would
-break every package that references that group by ID. This is the ordinary case
-on a macOS host, whose users have primary group `staff`, ID 20, which collides
-with `dialout` on Debian derivatives.
+break every package that references that group by ID. The case that motivated
+it is a host whose users have a low primary group: macOS gives them `staff`,
+ID 20, which collides with `dialout` on Debian derivatives. The wrapper no
+longer supplies an identity on macOS, for the reasons below, so that particular
+host no longer reaches this branch. The branch is kept because the collision is
+a property of the target ID, not of macOS, and any host with a low primary
+group reaches it.
 
-The group label this produces is cosmetic and was accepted deliberately. A
-macOS session reports `uid=501(builder) gid=20(dialout)` inside the container
-and `op staff` on the host: the same numbers, resolved against two different
-name databases. Only the numbers govern the bind mount.
+The group label this produces is cosmetic. A session that adopts a group
+reports, for example, `uid=501(builder) gid=20(dialout)` inside the container
+where the host reports `op staff`: the same numbers, resolved against two
+different name databases. Only the numbers govern the bind mount.
 
 Removing the label would mean mutating a distribution group at run time, which
 is what the adoption branch exists to avoid. The cost was measured rather than
@@ -93,12 +97,17 @@ and a clear explanation.
 Mapping onto UID or GID 0 is refused outright. The account is expected to reach
 root through `sudo`, not to start there.
 
-## Why the mapping is applied unconditionally
+## Why the mapping is gated on Linux
 
-On macOS the alignment is redundant. Docker Desktop runs the container inside a
-Linux VM and shares host paths through a translation layer, currently VirtioFS,
-which synthesises ownership to match whatever process is accessing the file
-rather than passing numeric IDs across the boundary.
+The alignment is applied only when the host is Linux. There the bind mount is a
+real mount in the same user namespace, nothing translates, and a mismatch
+produces either an unwritable `/work` or files the host user does not own. That
+is the defect this design exists to fix.
+
+On macOS it is redundant. Docker Desktop runs the container inside a Linux VM
+and shares host paths through a translation layer, currently VirtioFS, which
+synthesises ownership to match whatever process is accessing the file rather
+than passing numeric IDs across the boundary.
 
 Measured on the same file from both sides, with the container running as 1000
 and the host account being 501:20:
@@ -107,20 +116,27 @@ and the host account being 501:20:
     host:       501:20     README.md          (op staff)
 
 The file was written from inside the container as UID 1000 and arrived on the
-host owned by the host user. Both directions are translated. `/work` was
-therefore writable on macOS before this change and after it, and the only
-macOS-visible difference the change makes is the group label described above.
+host owned by the host user. Both directions are translated, so `/work` is
+writable on macOS with or without the alignment.
 
-The mapping is nevertheless applied on every platform. The translation
-behaviour is an implementation detail of Docker Desktop, which has changed
-implementation three times, and the file sharing backend is user selectable in
-its settings. Gating the mapping on the host operating system would make the
-environment correct on macOS by accident rather than by construction, and would
-buy back one cosmetic label in exchange for a platform branch in the wrapper.
+Applying it there is therefore not merely unnecessary but actively worse. It
+buys nothing, and it leaves the session with a primary group named after
+whichever distribution group happens to occupy the host's GID: `dialout` for
+macOS's `staff` at 20. The label is misleading and appears on every `ls`.
 
-The defect this change fixes is a Linux one. There the bind mount is a real
-mount in the same user namespace, nothing translates, and a mismatch produces
-either an unwritable `/work` or files the host user does not own.
+### The risk this accepts
+
+Correctness on macOS now rests on Docker Desktop's translation behaviour, which
+is an implementation detail. It has changed implementation three times, through
+osxfs and gRPC-FUSE to VirtioFS, and the file sharing backend is selectable in
+its settings. If a future version stopped translating, macOS sessions would
+silently return to the original defect.
+
+That risk was accepted because the failure is visible rather than silent in
+practice — an unwritable `/work` is noticed immediately — and because the
+recovery is one line: the entrypoint remains in the image and honours
+`HOST_UID` and `HOST_GID` on any platform, so restoring the behaviour means
+removing the guard in the wrapper, not rebuilding anything.
 
 ## Rejected alternatives
 
@@ -145,8 +161,8 @@ machine as a side effect of `install.sh`.
 
 ## Verified behaviour
 
-Confirmed on a macOS host, which is the case that exercises both branches at
-once. Before:
+Both branches were confirmed on a macOS host while the mapping was still
+applied there, which is the configuration that exercises them at once. Before:
 
     uid=1000(builder) gid=1000(builder) groups=1000(builder),27(sudo)
 
@@ -162,6 +178,11 @@ which is the same numeric ownership seen through two name databases.
 Without the adoption branch this host would not have produced a degraded
 session but no session at all: `groupmod --gid 20 builder` exits 4 with
 `GID '20' already exists`, and the entrypoint runs under `set -eu`.
+
+That observation is what led to the gate. The mapping worked, and the working
+result was worse than not applying it. A macOS session now runs unaligned as
+`uid=1000(builder) gid=1000(builder)`, and the entrypoint's no-remap path was
+verified to drop privileges correctly with no identity supplied.
 
 ## Consequences
 
