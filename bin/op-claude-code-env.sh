@@ -41,15 +41,28 @@ fi
 # stash dir
 mkdir -p ${HOME}/tmp/stash
 
-# persistent config
-mkdir -p ${HOME}/.config/claude-code-env
-mkdir -p ${HOME}/.config/claude-code-env/dot.builder.claude
-mkdir -p ${HOME}/.config/claude-code-env/dot.builder.config
-touch ${HOME}/.config/claude-code-env/dot.builder.claude.json
+_config="${HOME}/.config/op-claude-code-env"
+_legacy_config="${HOME}/.config/claude-code-env"
 
-mkdir -p ${HOME}/.config/claude-code-env/dot.root.claude
-mkdir -p ${HOME}/.config/claude-code-env/dot.root.config
-touch ${HOME}/.config/claude-code-env/dot.root.claude.json
+# Carry over the state directory left by earlier versions, which used a
+# different name. It holds credentials and the agent's memory, so it is moved
+# rather than recreated. The move is attempted only when the new location does
+# not exist, so nothing is ever merged over or overwritten.
+if [ -d "${_legacy_config}" ] && [ ! -e "${_config}" ]
+then
+	echo "Migrating ${_legacy_config} to ${_config}"
+	mv "${_legacy_config}" "${_config}"
+fi
+
+# persistent config
+mkdir -p "${_config}"
+mkdir -p "${_config}/dot.builder.claude"
+mkdir -p "${_config}/dot.builder.config"
+touch "${_config}/dot.builder.claude.json"
+
+mkdir -p "${_config}/dot.root.claude"
+mkdir -p "${_config}/dot.root.config"
+touch "${_config}/dot.root.claude.json"
 
 nice -n ${NICE} docker run \
 	--rm \
@@ -58,11 +71,11 @@ nice -n ${NICE} docker run \
 	"${_identity[@]}" \
 	--volume ${_git_root}:/work \
 	--volume ${HOME}/tmp/stash:/stash \
-	--volume ${HOME}/.config/claude-code-env/dot.builder.config:/home/builder/.config \
-	--volume ${HOME}/.config/claude-code-env/dot.builder.claude:/home/builder/.claude \
-	--volume ${HOME}/.config/claude-code-env/dot.builder.claude.json:/home/builder/.claude.json \
-	--volume ${HOME}/.config/claude-code-env/dot.root.config:/root/.config \
-	--volume ${HOME}/.config/claude-code-env/dot.root.claude:/root/.claude \
-	--volume ${HOME}/.config/claude-code-env/dot.root.claude.json:/root/.claude.json \
+	--volume "${_config}/dot.builder.config":/home/builder/.config \
+	--volume "${_config}/dot.builder.claude":/home/builder/.claude \
+	--volume "${_config}/dot.builder.claude.json":/home/builder/.claude.json \
+	--volume "${_config}/dot.root.config":/root/.config \
+	--volume "${_config}/dot.root.claude":/root/.claude \
+	--volume "${_config}/dot.root.claude.json":/root/.claude.json \
 	development/op-claude-code-env \
 	/bin/bash
