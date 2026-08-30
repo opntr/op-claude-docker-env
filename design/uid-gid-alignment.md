@@ -1,0 +1,112 @@
+# User and group alignment
+
+## Problem
+
+A bind mount does not translate ownership. The kernel presents the same numeric
+user and group IDs on both sides, and the two namespaces interpret them with
+their own passwd databases.
+
+The images create a `builder` account for the session. Originally it received
+whatever ID `useradd` picked, which landed on 1000 only because the `userdel`
+of the distribution's own `ubuntu` account immediately above it had just freed
+that ID. On a host whose user is also 1000 everything appeared to work. On any
+other host the session either could not write to `/work` at all, or wrote files
+that the host user did not own and could not remove without escalating.
+
+That the correct behaviour depended on the ordering of two unrelated
+instructions in a Dockerfile is itself the deeper defect. The identity is now
+set explicitly, with `BUILDER_UID` and `BUILDER_GID` build arguments.
+
+## Constraints
+
+1. One image must serve every developer. `docker/mk/op.docker.mk` supports
+   pushing to a shared registry, and an image whose account identity was baked
+   in at build time would be correct only on the machine that built it.
+2. The session must have a real passwd entry. `$HOME`, the shell prompt, the
+   `sudo` group membership and anything that calls `getpwuid` all depend on the
+   running UID resolving to a name.
+3. The alignment must not rewrite ownership on the host. The bind mounts are
+   host directories; a careless recursive `chown` would alter files outside the
+   container.
+4. No session may run as root.
+
+## Decision
+
+The image bakes a fixed identity, defaulting to 1000. On start,
+`op-entrypoint(8)` runs as root, renumbers `builder` onto the `HOST_UID` and
+`HOST_GID` supplied by the wrapper, repairs ownership, and drops privileges
+with `setpriv` before executing the command.
+
+This satisfies every constraint: one image works everywhere (1), the passwd
+entry is rewritten rather than bypassed (2), the ownership repair is bounded as
+described below (3), and privileges are dropped before the session begins (4).
+
+### Bounding the ownership repair
+
+The paths the image created under `/home/builder` still carry the old identity
+after renumbering and must be repaired. The home directory also contains the
+bind mounts for `~/.claude`, `~/.claude.json` and `~/.config`, which must not
+be touched.
+
+The repair therefore walks the home directory with `find -xdev`, which stops at
+every mount point, and restricts itself to files owned by the identity being
+replaced. Either restriction alone would be sufficient in practice; both are
+applied because the failure mode is silent corruption of host file ownership.
+
+The bind mounts themselves need no repair. They arrive owned by the host user,
+which is exactly the identity the account is being moved to.
+
+`/work` and `/stash` are adopted only when they are still owned by root, which
+is the case only when no bind mount supplied them — for example under
+`make run`. A bind-mounted `/work` already has the right owner and is left
+alone.
+
+### Collisions
+
+Two collisions are possible and both are handled rather than ignored.
+
+A target group ID that already belongs to a distribution group is *adopted* as
+the account's primary group instead of being renumbered. Renumbering it would
+break every package that references that group by ID. This is the ordinary case
+on a macOS host, whose users have primary group `staff`, ID 20, which collides
+with `dialout` on Debian derivatives.
+
+A target user ID that is already taken inside the image cannot be used. The
+account keeps its existing ID and the entrypoint warns, because silently
+running as the wrong account is worse than a session with an unwritable `/work`
+and a clear explanation.
+
+Mapping onto UID or GID 0 is refused outright. The account is expected to reach
+root through `sudo`, not to start there.
+
+## Rejected alternatives
+
+**Build arguments alone.** Pass `--build-arg BUILDER_UID=$(id -u)` at build
+time. Simplest to implement, and it needs no privileged code at run time. It
+was rejected because it makes every image specific to the machine that built
+it, which defeats the registry, and because it requires a new hook in the
+`docker/mk` submodule, spreading a local concern into a shared helper.
+
+**`docker run --user "$(id -u):$(id -g)"`.** No privileged code at all, and no
+image change. Rejected because the resulting UID has no passwd entry: `$HOME`
+is unset or wrong, `sudo` does not work, and tools that resolve the current
+user fail. Mounting the host `/etc/passwd` read-only patches this but couples
+the container to the host's account database.
+
+**User namespace remapping in the daemon.** Correct in principle and it solves
+the problem for every container on the host. Rejected as out of proportion: it
+is host-wide configuration that this project cannot install on a developer's
+machine as a side effect of `install.sh`.
+
+**Making the repository world-writable.** Rejected without much thought.
+
+## Consequences
+
+The container now starts as root, where previously it started as `builder`.
+This is a real change and worth being explicit about, but it is not a
+meaningful reduction in privilege: the session already had passwordless `sudo`,
+so root inside the container was always one command away. The entrypoint drops
+privileges before any session code runs, and refuses to hand the session UID 0.
+
+The entrypoint is a hard dependency of the image. An image built without it, or
+run with `--entrypoint` overridden, silently loses the alignment.
