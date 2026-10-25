@@ -7,6 +7,7 @@ RUN apt-get install -y -q \
 		hunspell \
 		hunspell-en-us \
 		hunspell-hu \
+		openjdk-21-jdk \
 		squashfs-tools-ng
 
 USER builder
