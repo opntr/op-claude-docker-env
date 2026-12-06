@@ -36,7 +36,7 @@ USER root
 WORKDIR /work
 
 # prevent Claude Code from seizing the cursor
-env CLAUDE_CODE_DISABLE_MOUSE=1
+ENV CLAUDE_CODE_DISABLE_MOUSE=1
 
 ENTRYPOINT ["/usr/local/sbin/op-entrypoint"]
 CMD ["/bin/bash"]
