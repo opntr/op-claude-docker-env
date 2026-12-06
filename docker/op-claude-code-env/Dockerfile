@@ -7,6 +7,7 @@ RUN apt-get install -y -q \
 		hunspell \
 		hunspell-en-us \
 		hunspell-hu \
+		libclang-rt-22-dev \
 		openjdk-21-jdk \
 		squashfs-tools-ng
 
