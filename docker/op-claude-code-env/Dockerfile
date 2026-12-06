@@ -8,7 +8,10 @@ RUN apt-get install -y -q \
 		hunspell-en-us \
 		hunspell-hu \
 		libclang-rt-22-dev \
+		libncurses-dev \
+		ninja-build \
 		openjdk-21-jdk \
+		pkg-config \
 		squashfs-tools-ng
 
 USER builder
